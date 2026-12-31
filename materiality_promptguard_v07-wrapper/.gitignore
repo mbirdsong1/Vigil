@@ -8,3 +8,4 @@ vigil/provider_keys.json
 *.db-wal
 vigil/widget_key.txt
 vigil/session_secret.txt
+.kilo
