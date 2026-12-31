@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+vigil/vigil.db
+vigil/provider_keys.json
+*.db-shm
+*.db-wal
+vigil/widget_key.txt
+vigil/session_secret.txt

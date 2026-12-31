@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vigil Widget</title>
+<style>
+* {box-sizing:border-box} body{margin:0;padding:10px;background:#1d1e21;color:#ececf0;font:12px/1.4 system-ui,sans-serif}
+h1{font-size:15px;font-weight:600;margin:0 0 8px}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #313238}
+#status{font-size:11px;color:#9a9ba3}
+.keybox{background:#222327;border:1px solid #313238;border-radius:8px;padding:8px;margin-bottom:8px}
+.keybox strong{font-size:11px;color:#b794f6;display:block;margin-bottom:4px}
+.keybox input{font:inherit;width:200px;border:1px solid #8f7cf7;border-radius:6px;padding:5px;background:#222327;color:inherit}
+.keybox button{font:inherit;background:#8f7cf7;color:#1a1a2e;border:none;border-radius:5px;padding:5px 10px;cursor:pointer}
+.keybox button:hover{background:#a88cf2}
+.keybox small{font-size:10px;color:#9a9ba3;display:block;margin-top:4px}
+#err{color:#ff9c85;font-size:11px;margin-bottom:6px;display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px}
+.card{background:#222327;border:1px solid #313238;border-radius:8px;padding:8px}
+.card .v{font-size:18px;font-weight:600;color:#8f7cf7}
+.card .l{font-size:10px;color:#9a9ba3;text-transform:uppercase;letter-spacing:.05em}
+table{width:100%;border-collapse:collapse;background:#222327;border-radius:8px;overflow:hidden;border:1px solid #313238;font-size:11px}
+th,td{padding:6px 8px;text-align:left;border-bottom:1px solid #313238}
+th{background:#2a2b30;color:#b794f6;font-size:10px;text-transform:uppercase}
+tr:last-child td{border-bottom:none}
+.muted{color:#9a9ba3;font-size:10px}
+.ok{color:#197a43}
+.violation{color:#ff9c85}
+button#refresh{font:inherit;background:#8f7cf7;color:#1a1a2e;border:none;border-radius:5px;padding:4px 10px;cursor:pointer;float:right}
+button#refresh:hover{background:#a88cf2}
+</style>
+<h1>Vigil Widget</h1>
+<div class="keybox">
+  <strong>Access key</strong>
+  <input id="key" placeholder="Paste key from vigil\widget_key.txt">
+  <button id="load">Load</button>
+  <small>Sent only to this widget server.</small>
+</div>
+<div id="err"></div>
+<div id="dashboard" style="display:none">
+  <div class="bar">
+    <div id="status" class="muted">Loading…</div>
+    <button id="refresh">Refresh</button>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="v" id="stat-count">-</div><div class="l">Decisions</div></div>
+    <div class="card"><div class="v ok" id="stat-waiting">-</div><div class="l">Waiting review</div></div>
+    <div class="card"><div class="v ok" id="stat-total">-</div><div class="l">Total exposure</div></div>
+  </div>
+  <h2 style="font-size:12px;color:#b794f6;margin:8px 0 4px">Needs investigation</h2>
+  <table id="review-table"><thead><tr><th>Decision</th><th>Agent</th><th>Amount</th><th>Policy</th><th>Severity</th><th>Status</th></tr></thead><tbody></tbody></table>
+  <h2 style="font-size:12px;color:#b794f6;margin:8px 0 4px">Recent decisions</h2>
+  <table id="recent-table"><thead><tr><th>Decision</th><th>Agent</th><th>Action</th><th>Amount</th><th>Currency</th></tr></thead><tbody></tbody></table>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let key='', timer=null;
+function show(dash,err){$('dashboard').style.display=dash?'block':'none';$('err').style.display=err?'block':'none';if(err)$('err').textContent=err;}
+function money(n){return '$'+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2})}
+function row(t,data){const tr=document.createElement('tr');data.forEach(d=>{const c=document.createElement('td');c.textContent=d===undefined?'—':d;tr.appendChild(c)});t.appendChild(tr)}
+async function load(){
+  if(!key){show(false,'Enter the access key.');return}
+  try{
+    const r=await fetch('/widget/data',{headers:{Authorization:'Bearer '+key}});
+    if(r.status===401){show(false,'Wrong access key. Check vigil\\widget_key.txt.');return}
+    const d=await r.json();
+    $('stat-count').textContent=d.count;
+    $('stat-waiting').textContent=d.waiting;
+    $('stat-total').textContent=d.totals.length?money(d.totals[0].amount)+' '+d.totals[0].currency:'$0';
+    const rt=$('review-table').querySelector('tbody');rt.innerHTML='';
+    (d.review||[]).forEach(x=>row(rt,[x.decision_id,x.agent_name,money(x.amount)+' '+x.currency,x.policy,x.severity,x.review_status]));
+    const rc=$('recent-table').querySelector('tbody');rc.innerHTML='';
+    (d.recent||[]).forEach(x=>row(rc,[x.decision_id,x.agent_name,x.action,money(x.amount),x.currency]));
+    $('status').textContent='Updated '+new Date().toLocaleTimeString();
+    show(true);
+  }catch(e){show(false,'Widget server not reachable. Is start_widget.bat running?')}
+}
+$('load').onclick=()=>{key=$('key').value.trim();if(key){load();if(timer)clearInterval(timer);timer=setInterval(load,5000)}}
+$('key').onkeydown=e=>{if(e.key==='Enter'){$('load').click()}}
+$('refresh').onclick=load;
+</script>
+</html>

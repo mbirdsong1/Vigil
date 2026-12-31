@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Sign in · Vigil</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <style>
+    body.auth-page{min-height:100%;display:grid;place-items:center;padding:28px;background:
+      radial-gradient(ellipse 42rem 32rem at 12% 8%,color-mix(in srgb,var(--violet) 17%,transparent),transparent 70%),
+      radial-gradient(ellipse 34rem 28rem at 92% 92%,color-mix(in srgb,var(--pink) 10%,transparent),transparent 70%),var(--frame)}
+    .auth-shell{width:min(100%,440px)}
+    .auth-brand{display:flex;align-items:center;justify-content:center;gap:11px;margin-bottom:25px;color:var(--ink);font-size:19px;letter-spacing:-.03em}
+    .auth-symbol{width:42px;height:42px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--violet) 55%,var(--line));border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--violet) 20%,var(--card)),var(--card));box-shadow:0 8px 32px color-mix(in srgb,var(--violet) 18%,transparent)}
+    .auth-symbol svg{width:23px;height:23px}
+    .auth-card{padding:34px;border-radius:24px;background:color-mix(in srgb,var(--card) 94%,transparent);box-shadow:0 24px 80px #0002}
+    .auth-eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.15em;color:var(--violet);font-weight:650;margin:0 0 10px}
+    .auth-card h1{font-size:27px;letter-spacing:-.04em;font-weight:550;margin:0 0 7px}
+    .auth-copy{color:var(--muted);margin:0 0 27px;font-size:14px}
+    .auth-card label{display:block;color:var(--muted);font-size:13px;margin:0 0 16px}
+    .auth-card input{width:100%;margin-top:7px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);outline:none}
+    .auth-card input:focus{border-color:var(--violet);box-shadow:0 0 0 3px color-mix(in srgb,var(--violet) 16%,transparent)}
+    .auth-submit{width:100%;margin-top:7px;padding:12px 16px;border-radius:12px;font-weight:600}
+    .auth-foot{display:flex;justify-content:center;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:18px 0 0}
+    .auth-foot i{width:7px;height:7px;border-radius:50%;background:var(--good)}
+    .auth-message{min-height:20px;margin:12px 0 0;color:var(--bad);font-size:13px}
+    @media(max-width:480px){.auth-card{padding:26px 22px}}
+  </style>
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <div class="auth-brand">
+      <span class="auth-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2.8 20 6v5.7c0 5-3.4 8.1-8 9.8-4.6-1.7-8-4.8-8-9.8V6l8-3.2Z" stroke="currentColor" stroke-width="1.5"/><path d="m8.2 12.1 2.5 2.5 5.2-5.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <strong>Vigil</strong>
+    </div>
+    <form class="panel auth-card" id="login-form">
+      <p class="auth-eyebrow">Workspace access</p>
+      <h1>Welcome back</h1>
+      <p class="auth-copy">Sign in to continue to your assurance workspace.</p>
+      <label>Username<input name="name" autocomplete="username" required autofocus></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary auth-submit" id="submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+      <p class="auth-message" id="message" role="alert" aria-live="polite"></p>
+    </form>
+    <div class="auth-foot"><i></i> Protected workspace</div>
+  </main>
+  <script>
+    const form = document.getElementById('login-form');
+    const message = document.getElementById('message');
+    const submit = document.getElementById('submit');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      message.textContent = '';
+      submit.disabled = true;
+      submit.textContent = 'Signing in…';
+      try {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Unable to sign in.');
+        location.href = new URLSearchParams(location.search).get('next') === 'companion' ? '/companion' : '/';
+      } catch (error) {
+        message.textContent = error.message || 'Unable to reach Vigil. Try again.';
+      } finally {
+        submit.disabled = false;
+        submit.textContent = 'Sign in →';
+      }
+    });
+  </script>
+</body>
+</html>

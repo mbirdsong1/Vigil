@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vigil companion</title>
+<style>body{margin:0;padding:16px;background:#1d1e21;color:#ececf0;font:13px/1.5 system-ui,sans-serif}h1{font-size:17px;font-weight:500;margin:0}h2{font-size:13px;color:#b794f6;margin:18px 0 4px}
+small{display:block;color:#9a9ba3}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #313238}.bad{color:#ff9c85}
+input,button{font:inherit;color:inherit;background:#222327;border:1px solid #313238;border-radius:9px;padding:8px}button{cursor:pointer}form{display:flex;gap:8px;margin-top:12px}input{flex:1;border-color:#8f7cf7}
+#reply{white-space:pre-wrap;margin-top:8px}</style>
+<h1>Vigil</h1><small id="conn" role="status">Connecting…</small>
+<form id="f"><input id="cmd" placeholder="approve#2595 or deny John Henry" aria-label="Command"><button>Send</button></form><div id="reply" aria-live="polite"></div>
+<h2>Policy alerts</h2><div id="alerts"></div><h2>Recent decisions</h2><div id="recent"></div><h2>Waiting for approval</h2><div id="pending"></div>
+<p><a href="/#audit" target="_blank" style="color:#b794f6">Review alerts in Vigil</a></p>
+<script>
+const $=id=>document.getElementById(id);let conversation=null;
+const money=n=>'$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2});
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function list(id,items,empty,make){$(id).replaceChildren(...(items.length?items.map(make):[el('small',empty)]))}
+function row(title,sub,right){const r=el('div','','row'),a=el('span',title);a.append(el('small',sub));r.append(a,right);return r}
+async function load(){
+  try{const r=await fetch('/api/companion');if(r.status===401){location='/login?next=companion';return}
+    const d=await r.json();if(!r.ok){$('conn').textContent=d.detail;return}
+    $('conn').textContent=d.connected?`Connected to ${d.erp} · synced ${new Date(d.synced).toLocaleTimeString()}`:`Not connected to ${d.erp}. Information may be out of date.`;
+    $('conn').className=d.connected?'':'bad';
+    list('alerts',d.alerts,'No open alerts.',x=>row(x.decision_id.replace('main-',''),x.explanation,el('span',money(x.amount),'bad')));
+    list('pending',d.pending,'Nothing is waiting.',x=>{const name=x.type==='bill'?'#'+x.id:x.id,b=el('button','Select');
+      b.onclick=()=>{$('cmd').value=x.type==='bill'?'approve'+name:'approve '+name;$('cmd').focus()};
+      return row(name,`${x.party===x.id?'Payroll':x.party} · ${money(x.amount)}`,b)});
+    list('recent',d.recent,'No decisions yet.',x=>row(x.decision_id.replace('main-',''),`${x.action} · ${new Date(x.created_at).toLocaleString()}`,el('span',money(x.amount))));
+  }catch(e){$('conn').textContent='Could not reach Vigil.'}
+}
+$('f').onsubmit=async e=>{e.preventDefault();const text=$('cmd').value.trim();if(!text)return;
+  if(!/^(approve|deny|show pending)/i.test(text)){$('reply').textContent='Use approve#2595, deny John Henry or show pending.';return}
+  const b=$('f').querySelector('button');b.disabled=true;$('reply').textContent='Working…';
+  try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'',model:'erp',text,conversation_id:conversation})});
+    const d=await r.json();if(r.ok){conversation=d.conversation_id;$('reply').textContent=d.reply.replace(/\*\*/g,'');$('cmd').value=''}else $('reply').textContent=d.detail==='Choose a model first.'?'Command not recognized, or no ERP is connected.':d.detail}
+  catch(e){$('reply').textContent='No response. Check the ERP before trying again.'}
+  b.disabled=false;load()};
+load();setInterval(()=>{if(!document.hidden)load()},5000);
+</script></html>
